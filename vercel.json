@@ -1,10 +1,14 @@
+
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "functions": {
-    "api/index.py": { "maxDuration": 30 }
-  },
   "rewrites": [
-    { "source": "/api/:path*", "destination": "/api/index.py" },
-    { "source": "/health", "destination": "/api/index.py" }
+    {
+      "source": "/api/:path*",
+      "destination": "https://school-substitution-system-two.vercel.app/api/:path*"
+    },
+    {
+      "source": "/health",
+      "destination": "https://school-substitution-system-two.vercel.app/health"
+    }
   ]
 }
