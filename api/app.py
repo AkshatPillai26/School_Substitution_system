@@ -36,6 +36,8 @@ DB_CONFIG = {
     "password": os.getenv("MYSQL_PASSWORD", ""),
     "database": os.getenv("MYSQL_DATABASE", "staff_register"),
     "charset": "utf8mb4",
+    "ssl_verify_cert": True,
+    "ssl_verify_identity": True,
 }
 
 _pool = None
