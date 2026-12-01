@@ -36,6 +36,7 @@ DB_CONFIG = {
     "password": os.getenv("MYSQL_PASSWORD", ""),
     "database": os.getenv("MYSQL_DATABASE", "staff_register"),
     "charset": "utf8mb4",
+    "ssl_ca": os.path.join(BASE_DIR, "isrgrootx1.pem"),
     "ssl_verify_cert": True,
     "ssl_verify_identity": True,
 }
