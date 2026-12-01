@@ -198,7 +198,13 @@ def database_ready():
     try:
         ensure_schema()
         return True
-    except Error:
+    except Error as exc:
+        print(
+            "Database error:",
+            "Code:", exc.errno,
+            "SQL State:", exc.sqlstate,
+            "Message:", exc.msg
+        )
         return False
 
 
