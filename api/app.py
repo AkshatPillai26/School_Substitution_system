@@ -10,6 +10,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 import mysql.connector
 from mysql.connector import pooling, Error
 from dotenv import load_dotenv
+from staff_account import create_staff_accounts_blueprint
 
 load_dotenv()
 
@@ -630,6 +631,18 @@ def assign_substitution():
     finally:
         if cur: cur.close()
         if conn: conn.close()
+
+
+# Register the separate staff-account routes using the existing app helpers.
+app.register_blueprint(
+    create_staff_accounts_blueprint(
+        db_connection=db_connection,
+        admin_required=admin_required,
+        csrf_required=csrf_required,
+        api_error=api_error,
+        logger=app.logger,
+    )
+)
 
 
 @app.errorhandler(413)
