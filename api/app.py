@@ -559,7 +559,7 @@ def report_leave():
 
 
 @app.post("/api/leave/<int:request_id>/verify")
-@login_required
+@admin_required
 @csrf_required
 def verify_leave(request_id):
     ensure_schema(); data=request.get_json(silent=True) or {}; verifier=str(data.get("verifier","")).strip()[:100]
@@ -582,7 +582,7 @@ def verify_leave(request_id):
 
 
 @app.post("/api/leave/<int:request_id>/reject")
-@login_required
+@admin_required
 @csrf_required
 def reject_leave(request_id):
     ensure_schema(); day=today_local(); conn=cur=None
