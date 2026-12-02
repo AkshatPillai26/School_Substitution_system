@@ -44,7 +44,31 @@ function App(){
   const requestFor = id => day.requests.filter(r=>Number(r.teacher_id)===Number(id)).sort((a,b)=>new Date(b.filed_at)-new Date(a.filed_at))[0]||null;
   const statusFor = id => {const r=requestFor(id);if(r?.status==='pending')return 'pending';if(r?.status==='verified')return 'leave';if(day.substitutions.some(s=>Number(s.substitute_id)===Number(id)))return 'covering';return 'present'};
   const subFor = (teacherId,period)=>day.substitutions.find(s=>Number(s.teacher_id)===Number(teacherId)&&Number(s.period)===Number(period));
-  const eligible = (absentId,p) => {const absent=teachers.find(t=>Number(t.id)===Number(absentId));if(!absent)return [];return teachers.filter(t=>Number(t.id)!==Number(absentId)&&t.dept===absent.dept&&statusFor(t.id)==='present'&&!t.periods[String(p)]&&!day.substitutions.some(s=>Number(s.substitute_id)===Number(t.id)&&Number(s.period)===p))};
+ const eligible = (absentId, p) => {
+  const absent = teachers.find(
+    t => Number(t.id) === Number(absentId)
+  );
+
+  if (!absent) return [];
+
+  return teachers
+    .filter(t =>
+      Number(t.id) !== Number(absentId) &&
+      statusFor(t.id) === 'present' &&
+      !t.periods[String(p)] &&
+      !day.substitutions.some(s =>
+        Number(s.substitute_id) === Number(t.id) &&
+        Number(s.period) === Number(p)
+      )
+    )
+    .sort((a, b) => {
+      const aSameDept = a.dept === absent.dept ? 0 : 1;
+      const bSameDept = b.dept === absent.dept ? 0 : 1;
+
+      return aSameDept - bSameDept ||
+        a.name.localeCompare(b.name);
+    });
+};
   const stats = useMemo(()=>teachers.reduce((a,t)=>{a[statusFor(t.id)]++;return a},{present:0,pending:0,leave:0,covering:0}),[teachers,day]);
   const filtered = teachers.filter(t=>`${t.name} ${t.dept}`.toLowerCase().includes(query.toLowerCase()));
   const reportAbsence = async(e)=>{e.preventDefault();try{await api('/api/leave',{method:'POST',body:JSON.stringify({teacher_id:report.id,...reportForm})});setReport(null);setReportForm({reporter:'',reason:''});await refresh();notify('Absence reported. A different colleague must verify it.')}catch(e){notify(e.message)}};
