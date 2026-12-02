@@ -141,6 +141,27 @@ def ensure_schema():
             for statement in statements:
                 cur.execute(statement)
 
+            # Add the optional link from a login account to its teacher record.
+            # Existing accounts (including administrators) remain unlinked (NULL).
+            cur.execute(
+                "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS "
+                "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' "
+                "AND COLUMN_NAME = 'teacher_id'"
+            )
+            if cur.fetchone()[0] == 0:
+                cur.execute("ALTER TABLE users ADD COLUMN teacher_id INT NULL AFTER active")
+
+            # A teacher can be linked to at most one login account. MySQL permits
+            # multiple NULL values in a UNIQUE index, so existing admin accounts
+            # and any unlinked accounts are unaffected.
+            cur.execute(
+                "SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS "
+                "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' "
+                "AND INDEX_NAME = 'uq_users_teacher_id'"
+            )
+            if cur.fetchone()[0] == 0:
+                cur.execute("CREATE UNIQUE INDEX uq_users_teacher_id ON users (teacher_id)")
+
             # Upgrade existing installations from 5 periods to 8 periods.
             for p in (6, 7, 8):
                 cur.execute(
