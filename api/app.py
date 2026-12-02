@@ -600,7 +600,7 @@ def reject_leave(request_id):
 
 
 @app.post("/api/substitutions")
-@login_required
+@admin_required
 @csrf_required
 def assign_substitution():
     ensure_schema(); data=request.get_json(silent=True) or {}
