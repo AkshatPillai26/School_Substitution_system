@@ -592,7 +592,6 @@ def assign_substitution():
         cur.execute(f"SELECT id,dept,{column} AS class_info FROM teachers WHERE id=%s AND active=1",(substitute_id,)); sub=cur.fetchone()
         if not absent or not sub: return api_error("Teacher not found",404)
         if absent['class_info'] is None: return api_error("No class is scheduled for this teacher in that period")
-        if absent['dept']!=sub['dept']: return api_error("Substitute must be from the same department")
         if sub['class_info'] is not None: return api_error("Selected substitute is teaching during this period")
         cur.execute("SELECT id FROM leave_requests WHERE teacher_id=%s AND leave_date=%s AND status IN ('pending','verified') LIMIT 1",(substitute_id,day))
         if cur.fetchone(): return api_error("Selected substitute is unavailable")
