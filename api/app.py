@@ -388,7 +388,7 @@ def login():
         conn = db_connection(); cur = conn.cursor(dictionary=True)
         cur.execute("SELECT id, username, password_hash, role, active FROM users WHERE username=%s", (username,))
         user = cur.fetchone()
-        if not user or not user["active"] or not check_password_hash(user["password_hash"], password):
+        if (not user or not user["active"] or user["role"] != "admin" or not check_password_hash(user["password_hash"], password)):
             return api_error("Invalid username or password", 401)
         session.clear()
         session["user_id"] = user["id"]
@@ -405,7 +405,7 @@ def login():
 
 
 @app.post("/api/logout")
-@login_required
+@admin_required
 @csrf_required
 def logout():
     session.clear()
@@ -419,7 +419,7 @@ def rows_to_teachers(rows):
 
 
 @app.get("/api/teachers")
-@login_required
+@admin_required
 def get_teachers():
     ensure_schema(); conn = cur = None
     try:
@@ -506,7 +506,7 @@ def deactivate_teacher(teacher_id):
 
 
 @app.get("/api/day")
-@login_required
+@admin_required
 def get_day():
     ensure_schema(); day=today_local(); conn=cur=None
     try:
@@ -514,7 +514,7 @@ def get_day():
         cur.execute("""SELECT r.id,r.teacher_id,r.reporter,r.reason,r.status,r.filed_at,r.verifier,r.verified_at,
                               t.name AS teacher_name,t.dept
                        FROM leave_requests r JOIN teachers t ON t.id=r.teacher_id
-                       WHERE r.leave_date=%s ORDER BY r.filed_at DESC""",(day,))
+                       WHERE r.leave_date=%s AND r.status='verified' ORDER BY r.filed_at DESC""",(day,))
         requests=cur.fetchall()
         cur.execute("""SELECT s.id,s.teacher_id,s.period,s.substitute_id,s.assigned_by,s.assigned_at,
                               t.name AS teacher_name,sub.name AS substitute_name
@@ -530,72 +530,125 @@ def get_day():
         if conn: conn.close()
 
 
+
 @app.post("/api/leave")
-@login_required
+@admin_required
 @csrf_required
 def report_leave():
-    ensure_schema(); data=request.get_json(silent=True) or {}
-    try: teacher_id=int(data.get("teacher_id"))
-    except (TypeError,ValueError): return api_error("Invalid teacher")
-    reporter=str(data.get("reporter","")).strip()[:100]
-    reason=str(data.get("reason","")).strip()[:500]
-    if not reporter: return api_error("Reporter name is required")
-    day=today_local(); conn=cur=None
+    ensure_schema()
+    data = request.get_json(silent=True) or {}
+
     try:
-        conn=db_connection(); cur=conn.cursor()
-        cur.execute("SELECT name FROM teachers WHERE id=%s AND active=1",(teacher_id,))
-        if not cur.fetchone(): return api_error("Teacher not found",404)
-        cur.execute("SELECT id FROM leave_requests WHERE teacher_id=%s AND leave_date=%s AND status='pending' LIMIT 1",(teacher_id,day))
-        if cur.fetchone(): return api_error("An absence report is already awaiting verification")
-        cur.execute("INSERT INTO leave_requests(teacher_id,leave_date,reporter,reason,status) VALUES(%s,%s,%s,%s,'pending')",(teacher_id,day,reporter,reason or None))
-        conn.commit(); return jsonify({"message":"Absence reported and awaiting verification"}),201
+        teacher_id = int(data.get("teacher_id"))
+    except (TypeError, ValueError):
+        return api_error("Invalid teacher")
+
+    reason = str(data.get("reason", "")).strip()[:500]
+    day = today_local()
+    conn = cur = None
+
+    try:
+        conn = db_connection()
+        cur = conn.cursor()
+
+        cur.execute(
+            "SELECT name FROM teachers WHERE id=%s AND active=1",
+            (teacher_id,)
+        )
+        if not cur.fetchone():
+            return api_error("Teacher not found", 404)
+
+        cur.execute(
+            """
+            SELECT id FROM leave_requests
+            WHERE teacher_id=%s AND leave_date=%s
+            AND status IN ('pending', 'verified')
+            LIMIT 1
+            """,
+            (teacher_id, day)
+        )
+        if cur.fetchone():
+            return api_error("Absence is already recorded for today")
+
+        admin_username = session["username"]
+
+        cur.execute(
+            """
+            INSERT INTO leave_requests
+            (teacher_id, leave_date, reporter, reason, status, verifier, verified_at)
+            VALUES (%s, %s, %s, %s, 'verified', %s, NOW())
+            """,
+            (
+                teacher_id,
+                day,
+                admin_username,
+                reason or None,
+                admin_username
+            )
+        )
+
+        conn.commit()
+        return jsonify({"message": "Absence recorded successfully"}), 201
+
     except Error:
-        if conn: conn.rollback()
-        app.logger.exception("Leave report failed"); return api_error("Unable to file absence",503)
+        if conn:
+            conn.rollback()
+        app.logger.exception("Leave report failed")
+        return api_error("Unable to record absence", 503)
+
     finally:
-        if cur: cur.close()
-        if conn: conn.close()
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
 
-
-@app.post("/api/leave/<int:request_id>/verify")
+@app.delete("/api/leave/<int:request_id>")
 @admin_required
 @csrf_required
-def verify_leave(request_id):
-    ensure_schema(); data=request.get_json(silent=True) or {}; verifier=str(data.get("verifier","")).strip()[:100]
-    if not verifier: return api_error("Verifier name is required")
-    day=today_local(); conn=cur=None
-    try:
-        conn=db_connection(); cur=conn.cursor(dictionary=True)
-        cur.execute("SELECT id,reporter,status FROM leave_requests WHERE id=%s AND leave_date=%s",(request_id,day)); req=cur.fetchone()
-        if not req: return api_error("Absence report not found",404)
-        if req['status']!='pending': return api_error("This report has already been processed")
-        if verifier.casefold()==req['reporter'].strip().casefold(): return api_error("A different colleague must verify the report")
-        cur.execute("UPDATE leave_requests SET status='verified',verifier=%s,verified_at=NOW() WHERE id=%s AND status='pending'",(verifier,request_id))
-        conn.commit(); return jsonify({"message":"Leave verified"})
-    except Error:
-        if conn: conn.rollback()
-        app.logger.exception("Leave verification failed"); return api_error("Unable to verify absence",503)
-    finally:
-        if cur: cur.close()
-        if conn: conn.close()
+def remove_leave(request_id):
+    ensure_schema()
+    day = today_local()
+    conn = cur = None
 
-
-@app.post("/api/leave/<int:request_id>/reject")
-@admin_required
-@csrf_required
-def reject_leave(request_id):
-    ensure_schema(); day=today_local(); conn=cur=None
     try:
-        conn=db_connection(); cur=conn.cursor()
-        cur.execute("UPDATE leave_requests SET status='rejected' WHERE id=%s AND leave_date=%s AND status='pending'",(request_id,day))
-        if cur.rowcount==0: conn.rollback(); return api_error("Pending report not found",404)
-        conn.commit(); return jsonify({"message":"Report rejected"})
+        conn = db_connection()
+        cur = conn.cursor(dictionary=True)
+
+        cur.execute(
+            """
+            SELECT id, teacher_id
+            FROM leave_requests
+            WHERE id=%s AND leave_date=%s AND status='verified'
+            """,
+            (request_id, day)
+        )
+        absence = cur.fetchone()
+
+        if not absence:
+            return api_error("Today's absence record was not found", 404)
+
+        teacher_id = absence["teacher_id"]
+
+        cur.execute("""DELETE FROM substitutions WHERE work_date=%s AND teacher_id=%s""",(day, teacher_id))
+
+        cur.execute("""DELETE FROM leave_requests WHERE id=%s AND leave_date=%s AND status='verified'""",(request_id, day))
+
+        conn.commit()
+        return jsonify({
+            "message": "Absence removed and related substitutions cancelled"
+        })
+
     except Error:
-        if conn: conn.rollback()
-        app.logger.exception("Leave rejection failed"); return api_error("Unable to reject report",503)
+        if conn:
+            conn.rollback()
+        app.logger.exception("Absence removal failed")
+        return api_error("Unable to remove absence", 503)
+
     finally:
-        if cur: cur.close()
-        if conn: conn.close()
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
 
 
 @app.post("/api/substitutions")
