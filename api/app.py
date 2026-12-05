@@ -10,7 +10,6 @@ from werkzeug.security import check_password_hash, generate_password_hash
 import mysql.connector
 from mysql.connector import pooling, Error
 from dotenv import load_dotenv
-from staff_account import create_staff_accounts_blueprint
 
 load_dotenv()
 
