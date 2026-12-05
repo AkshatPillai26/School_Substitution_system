@@ -631,19 +631,6 @@ def assign_substitution():
         if cur: cur.close()
         if conn: conn.close()
 
-
-# Register the separate staff-account routes using the existing app helpers.
-app.register_blueprint(
-    create_staff_accounts_blueprint(
-        db_connection=db_connection,
-        admin_required=admin_required,
-        csrf_required=csrf_required,
-        api_error=api_error,
-        logger=app.logger,
-    )
-)
-
-
 @app.errorhandler(413)
 def too_large(_):
     return api_error("Request is too large",413)
