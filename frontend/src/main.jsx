@@ -44,12 +44,25 @@ function App(){
   const requestFor = id => day.requests.filter(r=>Number(r.teacher_id)===Number(id)).sort((a,b)=>new Date(b.filed_at)-new Date(a.filed_at))[0]||null;
   const statusFor = id => {const r=requestFor(id);if(r?.status==='pending')return 'pending';if(r?.status==='verified')return 'leave';if(day.substitutions.some(s=>Number(s.substitute_id)===Number(id)))return 'covering';return 'present'};
   const subFor = (teacherId,period)=>day.substitutions.find(s=>Number(s.teacher_id)===Number(teacherId)&&Number(s.period)===Number(period));
- const eligible = (absentId, p) => {
-  const absent = teachers.find(
-    t => Number(t.id) === Number(absentId)
-  );
+  const eligible = (absentId, p) => {
+  return teachers
+    .filter(t =>
+      Number(t.id) !== Number(absentId) &&
+      statusFor(t.id) === 'present' &&
+      !t.periods[String(p)] &&
+      !day.substitutions.some(s =>
+        Number(s.substitute_id) === Number(t.id) &&
+        Number(s.period) === Number(p)
+      )
+    )
+    .sort((a, b) => {
+      const aWorkload = Object.values(a.periods || {}).filter(Boolean).length;
+      const bWorkload = Object.values(b.periods || {}).filter(Boolean).length;
 
-  if (!absent) return [];
+      return aWorkload - bWorkload ||
+        a.name.localeCompare(b.name);
+    });
+};
 
   return teachers
     .filter(t =>
@@ -135,7 +148,7 @@ onRemoveAbsence={()=>removeAbsence(requestFor(t.id)?.id)} /> )}</div>}</section>
   </div>
 </div>}
   </div>
-}
+
 function Field({label,children}){return <label className="field"><span>{label}</span>{children}</label>}
 function Stat({icon,label,value,tone}){return <div className="stat-card"><div className={`stat-icon ${tone}`}>{icon}</div><div><span>{label}</span><strong>{value}</strong></div></div>}
 function Empty({title,detail}){return <div className="empty-state"><div className="empty-icon"><ClipboardCheck size={23}/></div><strong>{title}</strong><p>{detail}</p></div>}
