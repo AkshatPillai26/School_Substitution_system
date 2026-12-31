@@ -129,8 +129,7 @@ onRemoveAbsence={()=>removeAbsence(requestFor(t.id)?.id)} /> )}</div>}</section>
     </form>
   </div>
 </div>}
-  </div>
-
+  </div>}
 function Field({label,children}){return <label className="field"><span>{label}</span>{children}</label>}
 function Stat({icon,label,value,tone}){return <div className="stat-card"><div className={`stat-icon ${tone}`}>{icon}</div><div><span>{label}</span><strong>{value}</strong></div></div>}
 function Empty({title,detail}){return <div className="empty-state"><div className="empty-icon"><ClipboardCheck size={23}/></div><strong>{title}</strong><p>{detail}</p></div>}
