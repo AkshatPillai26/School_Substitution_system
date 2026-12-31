@@ -10,6 +10,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 import mysql.connector
 from mysql.connector import pooling, Error
 from dotenv import load_dotenv
+import pdfplumber
 
 load_dotenv()
 
@@ -431,6 +432,43 @@ def rows_to_teachers(rows):
              "periods": {str(i): r[3+i] for i in range(1, 9)}}
             for r in rows]
 
+def parse_teacher_timetable_pdf(pdf_file):
+    parsed = []
+
+    with pdfplumber.open(pdf_file) as pdf:
+        for page_number, page in enumerate(pdf.pages, start=1):
+            tables = page.extract_tables()
+
+            if len(tables) != 1:
+                raise ValueError(f"Unexpected table layout on page {page_number}")
+
+            table = tables[0]
+
+            for row in table[3:]:
+                if not row or not row[0]:
+                    continue
+
+                initials = str(row[0]).strip()
+
+                if initials in ("Minha Escola", "Timetable generated"):
+                    continue
+
+                if len(row) != 49:
+                    raise ValueError(
+                        f"Invalid timetable row for {initials} on page {page_number}"
+                    )
+
+                periods = [
+                    str(cell).replace("\n", "").strip() if cell else ""
+                    for cell in row[1:49]
+                ]
+
+                parsed.append({
+                    "initials": initials,
+                    "periods": periods
+                })
+
+    return parsed
 
 @app.get("/api/teachers")
 @admin_required
