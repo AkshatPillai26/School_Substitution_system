@@ -562,7 +562,10 @@ def report_leave():
     conn = cur = None
 
     try:
+        import time
+        start = time.perf_counter()
         conn = db_connection()
+        app.logger.info("DB connection: %.3fs", time.perf_counter() - start)
         cur = conn.cursor()
 
         cur.execute(
