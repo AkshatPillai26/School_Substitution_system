@@ -108,6 +108,20 @@ def ensure_schema():
                     INDEX idx_teachers_active (active),
                     INDEX idx_teachers_dept (dept)
                 ) ENGINE=InnoDB""",
+                """CREATE TABLE IF NOT EXISTS teacher_timetable (
+                    teacher_id INT NOT NULL,
+                    day_of_week TINYINT NOT NULL,
+                    period TINYINT NOT NULL,
+                    class_info VARCHAR(300) NOT NULL,
+                    PRIMARY KEY (teacher_id, day_of_week, period),
+                    INDEX idx_timetable_day_period (day_of_week, period),
+                    CONSTRAINT fk_timetable_teacher
+                    FOREIGN KEY (teacher_id) REFERENCES teachers(id),
+                    CONSTRAINT chk_timetable_day
+                    CHECK (day_of_week BETWEEN 1 AND 6),
+                    CONSTRAINT chk_timetable_period
+                    CHECK (period BETWEEN 1 AND 8)
+                ) ENGINE=InnoDB""",
                 """CREATE TABLE IF NOT EXISTS leave_requests (
                     id BIGINT AUTO_INCREMENT PRIMARY KEY,
                     teacher_id INT NOT NULL,
