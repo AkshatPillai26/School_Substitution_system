@@ -64,24 +64,6 @@ function App(){
     });
 };
 
-  return teachers
-    .filter(t =>
-      Number(t.id) !== Number(absentId) &&
-      statusFor(t.id) === 'present' &&
-      !t.periods[String(p)] &&
-      !day.substitutions.some(s =>
-        Number(s.substitute_id) === Number(t.id) &&
-        Number(s.period) === Number(p)
-      )
-    )
-    .sort((a, b) => {
-      const aSameDept = a.dept === absent.dept ? 0 : 1;
-      const bSameDept = b.dept === absent.dept ? 0 : 1;
-
-      return aSameDept - bSameDept ||
-        a.name.localeCompare(b.name);
-    });
-};
   const stats = useMemo(()=>teachers.reduce((a,t)=>{a[statusFor(t.id)]++;return a},{present:0,pending:0,leave:0,covering:0}),[teachers,day]);
   const filtered = teachers.filter(t=>`${t.name} ${t.dept}`.toLowerCase().includes(query.toLowerCase()));
   const reportAbsence = async(e) => {e.preventDefault();try {await api('/api/leave', {method:'POST',body:JSON.stringify({teacher_id:report.id})});setReport(null);await refresh();notify('Absence recorded successfully');} catch(e) {notify(e.message);}};
